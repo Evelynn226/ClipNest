@@ -1,0 +1,43 @@
+[package]
+name = "clipnest"
+version = "1.2.0"
+edition = "2024"
+description = "拾贴 · ClipNest"
+
+[dependencies]
+rf-glass = { path = 'vendor/rf-glass' }
+avif-decode = {version="3",default-features=false}
+avif-parse = "2.1"
+encoding_rs = "0.8"
+anyhow = "1"
+arboard = "3.7"
+base64 = "0.22"
+image = { version = "0.25", default-features = false, features = ["png","jpeg","webp","bmp","gif","tiff","ico"] }
+rusqlite = { version = "0.38", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+tao = "0.38"
+window-vibrancy = "0.8"
+winreg = "0.56"
+wry = "0.58"
+windows-sys = {version="0.61",features=[
+ "Win32_Foundation","Win32_Graphics_Dwm","Win32_Graphics_Gdi",
+ "Win32_Security_Cryptography","Win32_System_DataExchange",
+ "Win32_System_WindowsProgramming","Win32_Storage_FileSystem","Win32_System_LibraryLoader","Win32_System_Threading","Win32_System_Memory",
+ "Win32_UI_Input_KeyboardAndMouse","Win32_UI_Shell","Win32_UI_WindowsAndMessaging"
+]}
+
+[build-dependencies]
+tauri-winres = "0.3"
+
+[profile.release]
+strip = true
+
+[features]
+preview = []
+
+[dev-dependencies]
+windows-sys = { version="0.61",features=["Win32_System_StationsAndDesktops"] }
+
+
