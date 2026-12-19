@@ -94,6 +94,7 @@ fn show_menu(hwnd: HWND) {
         }
         let mut p = POINT::default();
         GetCursorPos(&mut p);
+        crate::paste::before_activation(hwnd);
         SetForegroundWindow(hwnd);
         let choice = TrackPopupMenu(
             menu,
@@ -128,6 +129,16 @@ unsafe extern "system" fn handler(
     _data: usize,
 ) -> isize {
     match msg {
+        WM_MOUSEACTIVATE | WM_ACTIVATE => {
+            if msg == WM_MOUSEACTIVATE {
+                crate::paste::before_activation(hwnd);
+            } else if wp as u32 & 0xffff == WA_INACTIVE {
+                crate::paste::reset();
+            } else if lp != 0 {
+                crate::paste::remember(lp as HWND);
+            }
+            return unsafe { DefSubclassProc(hwnd, msg, wp, lp) };
+        }
         WM_EXITSIZEMOVE => {
             send(Action::SaveSize);
             return unsafe { DefSubclassProc(hwnd, msg, wp, lp) };

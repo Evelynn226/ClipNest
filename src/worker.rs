@@ -22,6 +22,7 @@ pub enum Job {
     Capture(u32),
     Size([f64; 2]),
     List(Query),
+    Copy { id: i64, request: Option<u64> },
     Item(String, i64),
     Stop,
 }
@@ -198,12 +199,13 @@ pub fn run(store: Arc<Mutex<Store>>, rx: Receiver<Job>, events: EventLoopProxy<A
                         }
                     }
                 }
+                Ok(Job::Copy { id, request }) => {
+                    let (image, bytes) = db()?.read(id)?;
+                    let seq = copy(decode(image, bytes)?)?;
+                    own = Some(seq);
+                    send(json!({"type":"copied","request":request,"seq":seq}))
+                }
                 Ok(Job::Item(cmd, id)) => match cmd.as_str() {
-                    "copy" => {
-                        let (image, bytes) = db()?.read(id)?;
-                        own = Some(copy(decode(image, bytes)?)?);
-                        send(json!({"type":"copied"}))
-                    }
                     "preview" => {
                         let (image, bytes) = db()?.read(id)?;
                         let body = if image {

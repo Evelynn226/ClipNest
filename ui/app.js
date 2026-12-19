@@ -133,11 +133,50 @@ function age(stamp){
  return new Date(stamp*1000).toLocaleDateString('zh-CN');
 }
 setInterval(()=>document.querySelectorAll('time').forEach(n=>n.textContent=age(n.dataset.stamp)),30000);
+// Copy on the first click. Only dismissal waits for Windows' double-click interval.
+let doubleClickMs=500,requestId=0,pending;
+function cancelCard(){
+ clearTimeout(pending?.timer);pending=null;
+}
+function resetSearch(){
+ $('search').value='';kind='all';
+}
+function copied(){
+ $('detail').close();
+ if(!pinned){resetSearch();post('hide')}else toast('已复制到剪贴板');
+}
+function finishCard(){
+ if(!pending||pending.seq===undefined||(!pending.paste&&!pending.elapsed))return;
+ const {request,seq,paste}=pending;
+ cancelCard();
+ if(paste)post('paste',{request,seq});else copied();
+}
+function clickCard(e,id){
+ if(e.detail===2&&pending?.id===id){
+  pending.paste=true;finishCard();return;
+ }
+ if(e.detail>2)return;
+ cancelCard();
+ if(!e.detail){post('copy',{id});return}
+ const request=++requestId;
+ pending={id,request,timer:setTimeout(()=>{
+  if(pending?.request===request){pending.elapsed=true;finishCard()}
+ },doubleClickMs)};
+ post('copy',{id,request});
+}
+window.addEventListener('blur',cancelCard);
+document.addEventListener('pointerdown',e=>{
+ if(!pending)return;
+ const card=e.target.closest('.card');
+ if(e.button!==0||e.target.closest('button')||card?.dataset.id!==String(pending.id))cancelCard();
+ else clearTimeout(pending.timer);
+});
+document.addEventListener('pointercancel',cancelCard);
 function addCard(x){
  const card=elem($('items'),'article','card');
- card.title=x.name?x.name+' · 点击复制内容':'点击复制';
+ card.title=(x.name?x.name+' · ':'')+'单击复制，双击粘贴到原窗口';
  card.dataset.id=x.id;
- card.onclick=()=>post('copy',{id:x.id});
+ card.onclick=e=>clickCard(e,x.id);
  if(x.w){
   const pic=elem(card,'div','pic');
   const thumb=elem(pic,'img','');thumb.src='data:image/png;base64,'+x.thumb;
@@ -160,7 +199,7 @@ function addCard(x){
  for(const [cmd,title] of [['delete','删除'],['star',x.star?'取消收藏':'收藏'],['preview','预览'],['copy','复制']]){
   const b=elem(actions,'button',cmd+(cmd==='star'&&x.star?' marked':''));
   b.title=title;icon(b,cmd);
-  b.onclick=e=>{e.stopPropagation();if(cmd==='delete')remove(x.id);else post(cmd,{id:x.id})};
+  b.onclick=e=>{e.stopPropagation();cancelCard();if(cmd==='delete')remove(x.id);else post(cmd,{id:x.id})};
  }
 }
 function query(more=false){
@@ -267,6 +306,7 @@ $('save').onclick=()=>{
  }else save();
 };
 document.onkeydown=e=>{
+ cancelCard();
  if(e.isComposing)return;
  if(recording){
   e.preventDefault();
@@ -298,8 +338,12 @@ document.onkeydown=e=>{
 window.receive=m=>{
  switch(m.type){
   case 'init':
+   doubleClickMs=m.doubleClickMs||500;
    prefs=m.prefs;startup=m.startup;registered=m.registered;keys();apply(prefs);break;
+  case 'hidden':cancelCard();break;
+  case 'resetSearch':resetSearch();break;
   case 'show':
+   cancelCard();
    if((draft||prefs).live_glass)apply(draft||prefs);
    if(m.settings){if(!draft)openSettings();query()}
    else if(!draft&&!document.querySelector('dialog[open]')){query();$('search').focus();$('search').select()}
@@ -324,8 +368,8 @@ window.receive=m=>{
    $('detail').showModal();view.scrollTop=0;break;
   }
   case 'copied':
-   $('detail').close();
-   if(!pinned){$('search').value='';kind='all';post('hide')}else toast('已复制到剪贴板');
+   if(m.request==null)copied();
+   else if(pending?.request===m.request){pending.seq=m.seq;finishCard()}
    break;
   case 'paused':
    paused=m.value;$('state').textContent=paused?'已暂停':'正在记录';

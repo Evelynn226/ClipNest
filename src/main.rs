@@ -1,6 +1,7 @@
 #![windows_subsystem = "windows"]
 mod files;
 mod native;
+mod paste;
 mod store;
 mod worker;
 
@@ -230,6 +231,7 @@ fn run() -> Result<()> {
             let _ = web.evaluate_script(&format!("window.receive({v})"));
         };
         let show = |settings: bool, warning: &mut String| {
+            paste::before_activation(hwnd);
             win.set_visible(true);
             win.set_minimized(false);
             unsafe {
@@ -240,8 +242,10 @@ fn run() -> Result<()> {
             send(json!({"type":"show","settings":settings,"warning":std::mem::take(warning)}))
         };
         let hide = || {
+            paste::reset();
             win.set_visible(false);
             native::stop_glass(&win);
+            send(json!({"type":"hidden"}));
             send(json!({"type":"glassStatus","status":"off"}))
         };
         let remember_size = || -> Result<()> {
@@ -292,7 +296,8 @@ fn run() -> Result<()> {
                             "ready" => {
                                 ready = true;
                                 send(
-                                    json!({"type":"init","prefs":prefs,"startup":native::startup(),"registered":key!=0}),
+                                    json!({"type":"init","prefs":prefs,"startup":native::startup(),"registered":key!=0,
+                                        "doubleClickMs":unsafe { windows_sys::Win32::UI::Input::KeyboardAndMouse::GetDoubleClickTime() }}),
                                 );
                                 if initial {
                                     show(false, &mut warning)
@@ -334,7 +339,26 @@ fn run() -> Result<()> {
                             "list" => {
                                 tx.send(Job::List(serde_json::from_value(v["query"].clone())?))?
                             }
-                            "star" | "copy" | "delete" | "preview" => tx.send(Job::Item(
+                            "copy" => {
+                                let id = v["id"].as_i64().context("无效记录")?;
+                                let request = v["request"].as_u64();
+                                paste::begin(request);
+                                tx.send(Job::Copy { id, request })?;
+                            }
+                            "paste" => {
+                                let request = v["request"].as_u64().context("无效请求")?;
+                                let seq = serde_json::from_value(v["seq"].clone())?;
+                                ensure!(
+                                    key == 0 || prefs.hotkey != "Ctrl+V",
+                                    "已复制。请将呼出快捷键改为 Ctrl+V 以外的组合，才能直接粘贴"
+                                );
+                                paste::perform(hwnd, request, seq)?;
+                                if !win.is_always_on_top() {
+                                    send(json!({"type":"resetSearch"}));
+                                    hide();
+                                }
+                            }
+                            "star" | "delete" | "preview" => tx.send(Job::Item(
                                 cmd.into(),
                                 v["id"].as_i64().context("无效记录")?,
                             ))?,
