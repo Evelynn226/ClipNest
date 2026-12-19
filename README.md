@@ -1,5 +1,5 @@
 # 拾贴 · ClipNest 1.2.0
-
+![项目截图](images/ClipNest-HyperGlass-4K.avif)
 适用于 Windows 10 / 11 x64 的中文剪贴板工具。Rust 负责系统集成、图片处理和本地存储。界面使用系统 WebView2，所有界面资源内嵌在 EXE 中。
 
 ## 开始使用
