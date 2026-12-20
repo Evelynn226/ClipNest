@@ -1,68 +1,73 @@
-# GlassClip 1.3.0
+![GlassClip 炭黑主题下的剪贴板，青绿色光纹穿过 HyperGlass 玻璃层](docs/images/glassclip.webp)
 
-适用于 Windows 10 / 11 x64 的中文剪贴板工具。Rust 负责系统集成、图片处理和本地存储。界面使用系统 WebView2，所有界面资源内嵌在 EXE 中。
+# GlassClip
 
-## 开始使用
+为 Windows 10 / 11 x64 设计的便携剪贴板管理器。按 <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>V</kbd> 找回曾经复制的文字、截图和文件内容，双击就能粘贴到刚才的窗口。历史保存在本机，重启后仍可搜索。
 
-1. 将压缩包解压到有写入权限的独立文件夹，双击 GlassClip.exe。程序从启动后的下一次复制开始记录，不导入已有的系统历史。
-2. 在其他应用中复制文本、复制图片或截图。按 Ctrl + Alt + V 打开或隐藏 GlassClip，也可左击托盘图标。
-3. 单击记录复制。要直接粘贴，先在目标应用中放好光标，按快捷键呼出 GlassClip，双击一条记录。GlassClip 会切回原窗口，发送一次 Ctrl + V。窗口置顶时，面板保持打开。
-4. 使用 Ctrl + F 搜索，方向键选择，Enter 复制。点击眼睛查看完整内容，星标加入收藏。在列表上悬停可删除单条记录。
-5. 左下角可暂停或恢复记录。暂停仅本次运行有效。右上角的关闭按钮、Esc 和 Alt + F4 可隐藏窗口。要停止后台运行，请从设置页或托盘右键菜单选择「退出 GlassClip」。
+[快速开始](#快速开始) · [玻璃效果](#hyperglass-实时桌面折射) · [使用指南](docs/guide.md) · [数据与隐私](#数据与隐私) · [从源码构建](#从源码构建)
 
-双击间隔跟随 Windows 设置。单击会立即开始复制，等双击间隔结束后再收起面板。右侧复制按钮和 Enter 仍然只复制。目标程序需支持 Ctrl + V 和相应内容格式。若目标程序以管理员身份运行或无法切回原窗口，请手动粘贴。请避免将 Ctrl + V 设为呼出快捷键。
+## 快速开始
 
-## 复制本地文件
+1. 从 **Releases** 下载 Windows x64 便携包（如 `GlassClip-1.3.0-Windows-x64.zip`），或[自行构建](#从源码构建)。解压到可写目录，运行 `GlassClip.exe`。如果缺少运行时，请安装 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。
+2. 复制一段文字，再截一张图。GlassClip 从启动后的第一次复制开始记录，不会导入 Windows 已有的剪贴板历史。
+3. 在编辑器里放好光标，按 <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>V</kbd> 呼出面板，双击刚才复制的文字。GlassClip 会切回编辑器并发送一次 <kbd>Ctrl</kbd> + <kbd>V</kbd>。
 
-在文件资源管理器中选中一个或多个文件并按 Ctrl + C，GlassClip 会把支持的图片和文档内容分别加入历史。原来的复制操作仍可粘贴文件。点击 GlassClip 中的记录可复制图片或纯文本，即使原文件已移动也能使用。
+| 操作 | 用法 |
+| --- | --- |
+| 呼出或隐藏 | 按 `Ctrl + Alt + V` 切换显示和隐藏，可在设置中更换快捷键。单击托盘图标也能打开面板 |
+| 搜索与筛选 | 按 `Ctrl + F` 搜正文或原文件名，按文本、图片、收藏筛选 |
+| 只复制 | 单击条目，或用 `↑` / `↓` 选中后按 `Enter` |
+| 直接粘贴 | 双击条目。若目标窗口无法接收模拟按键，切回后手动粘贴 |
+| 暂停记录 | 点击左下角的「正在记录」。暂停仅在本次运行中有效 |
 
-- 「设置 → 复制本地文件」中可分别开关图片和文档导入，默认均已开启。复制含敏感信息的文件前，可以关闭对应开关或暂停记录。
-- 文档上限默认每个 2 MB，可设 0.1–16 MB，步长 0.1 MB。这里 1 MB 按 1,048,576 字节计算。按原文件大小判断，等于上限仍导入，超过则跳过。同批其他文件继续处理。
-- 支持 TXT、JSON、JSONL、HTML、XML、SVG 源码、Markdown、CSV、YAML、日志和常见代码文件。按 UTF-8、带 BOM 的 UTF-16 或 GB18030 等编码读取，HTML 只作为源码显示。转换为 UTF-8 后每条记录最多 16 MiB。PDF、Word 等二进制文档不解析。
-- 支持 JPG、PNG、AVIF、WebP、BMP、GIF、TIFF 和 ICO。图片文件最多 64 MiB、4000 万像素，转换为静态 PNG 保存，动画只取静态画面。忽略文件夹、网络共享路径、联接或链接文件及未下载的云文件。
-- 列表、预览标题和搜索支持原文件名（含扩展名），不会修改磁盘文件。只保存文件名和内容，不记录所在目录。文件名和内容都相同的记录合并，同内容不同名的文件分别保留。旧版没有记录文件名，重新复制后可生成带文件名的新记录。直接复制文字和截图仍然照常记录，不受文件导入开关影响。
+## HyperGlass 实时桌面折射
 
-## 设置
+把窗口拖过一张带线条的壁纸，留意窗口边缘。线条在边缘弯折，进入面板后逐渐变柔和。GlassClip 使用 [rf-glass](vendor/rf-glass/) 在本机处理窗口背后的桌面画面，隐藏到托盘后卸载玻璃效果。
 
-- 默认使用炭黑主题，可切换到浅色或跟随 Windows。窗口显示时自动启用 HyperGlass 实时桌面折射。磨砂度、折射度和饱和度均可调至 0–100%，默认依次为 58%、58%、44%。拖动滑块可实时预览，点击「保存设置」保留改动。
-- GlassClip 使用 RustyFiles 的 rf-glass 引擎在本机获取显示器画面，由 GPU 对窗口背后的区域进行模糊、调色和折射。画面不保存、不上传，也不加入历史。窗口隐藏到托盘时会卸载实时效果。部分系统下截图、共享或录屏可能不显示 GlassClip。若系统不支持或初始化失败，界面会保留可读的底色，在设置中提示「暂不可用」，下次打开时重试。
-- 默认保留最近 200 条。可按 1–10000 条或 1–3650 天清理。天数按连续 24 小时计算。启动、保存规则、写入记录及运行期间每分钟都会检查。重复内容移到最前并保留星标。收藏同样受清理规则约束。
-- 在「设置 → 呼出快捷键」点击原快捷键，再按下新的组合键并保存。支持 Ctrl、Alt、Shift、Win 搭配字母、数字、空格或 F1–F12。遇到系统保留或冲突的组合请换一个。
-- 「开机静默启动」默认关闭。开启并保存后会将带 --silent 的程序路径写入当前用户 Windows 登录启动项，登录后只在托盘运行。移动或删除程序前请先关闭此选项。移动后可重新开启。
-- 拖动窗口四边或四角可独立调节宽度与高度，松手后自动保存。重启恢复上次普通窗口大小，必要时按当前屏幕可用范围调整。
-- 从 ClipNest 手动升级时，先在旧版关闭登录自启并退出，将 GlassClip.exe 放到旧程序所在目录，保留 data 文件夹。首次使用新版时会切至炭黑主题。历史、快捷键、保留规则、窗口大小和玻璃滑块保持原值。若需要自启，在新版中重新开启即可。
+![同一段光纹在三组参数下的局部对比。左图关闭折射，中图增加折射，右图再提高磨砂度](docs/images/refraction.webp)
+
+三张图截取了同一位置的玻璃底层，饱和度均为 58%。从左到中只增加折射度，从中到右只增加磨砂度。你可以在 **设置 → 外观** 拖动滑块实时预览，然后点击「保存设置」。
+
+| 参数 | 默认值 | 调高后的效果 |
+| --- | ---: | --- |
+| 磨砂度 | 58% | 柔化背景细节，让文字更容易辨认 |
+| 折射度 | 58% | 加大窗口边缘的弯折幅度 |
+| 饱和度 | 44% | 增强透过玻璃的背景色彩 |
+
+![左侧为炭黑主题的历史列表，右侧为浅色主题的外观设置和三个玻璃滑块](docs/images/interface.webp)
+
+*默认使用炭黑主题，也可以切换为浅色或跟随 Windows。以上图片使用示例数据、项目界面和玻璃引擎离屏渲染。封面将玻璃层向两侧展开，方便观察折射细节。*
+
+## 文件与历史
+
+- **复制文件就能取用内容。** 在资源管理器里同时复制 `流光.avif` 和 `theme.json`，历史里会分别出现图片和 JSON 源码。原文件名可以搜索，仍可在资源管理器里正常粘贴文件。
+- **按需限制导入。** 支持 PNG、JPG、AVIF、WebP 等图片，以及 TXT、Markdown、HTML、JSON 和常见代码文件。图片与文档可分别关闭。文档默认每个最多 2 MB，可设为 0.1–16 MB，超限只跳过该文件。
+- **按条数或天数清理。** 默认保留最近 200 条，可改为 1–10,000 条或 1–3,650 天。重复内容移到最前。**收藏也会按规则清理**，重要内容请另存。
+- **记住工作习惯。** 窗口宽高自动保存，支持置顶。开启「开机静默启动」后，登录 Windows 时只在托盘运行。
 
 ## 数据与隐私
 
-- 历史与设置位于程序同级的 data/history.db。文本、图片、文件名、列表预览与缩略图使用 Windows DPAPI 按当前用户加密。时间、尺寸、字数、收藏状态及应用设置等元数据不加密。同一账户下运行的程序仍可能解密数据。
-- 退出后再备份或移动整个文件夹。同一电脑和 Windows 账户可继续读取。跨电脑、重装系统、重建账户后通常无法解密。请不要将此数据库当作重要资料的唯一备份。
-- 程序不上传历史内容。WebView2 采用 InPrivate 模式，运行时可能在系统临时目录创建配置或缓存。GlassClip 会跳过常见的禁止记录标记，无法识别所有敏感内容。复制密码、验证码、密钥前建议先暂停记录。Windows 自带历史和其他剪贴板工具由各自的设置管理。
-- 若系统缺少 WebView2，请安装微软的 Evergreen WebView2 Runtime。下载地址为 https://developer.microsoft.com/microsoft-edge/webview2/
-- 卸载时先关闭开机启动并退出程序，再移除 EXE。仅在确认无需保留任何历史后，才删除对应的 data 文件夹。
+历史与设置存放在程序旁的 `data/history.db`。文本、图片、文件名、预览与缩略图由 Windows DPAPI 按当前用户加密。时间、尺寸、字数、收藏状态和设置等元数据未加密。同一账户下运行的程序仍可能解密内容。
 
-## 开源组件
+> [!IMPORTANT]
+> 便携程序可以移动，加密历史通常只能在原电脑和原 Windows 账户下读取。升级前请退出程序并备份整个目录，保留 `data`。复制密码、密钥或验证码前，建议先暂停记录。
 
-实时玻璃引擎来自 RustyFiles 的 rf-glass，使用 MIT 许可。来源及许可声明见 ThirdPartyNotices.txt，源码包内附 vendor/rf-glass/LICENSE。
+玻璃渲染使用的桌面画面不会保存、上传或加入历史。部分系统在截图、录屏或共享屏幕时会隐藏 GlassClip。若渲染暂不可用，面板会显示可读的底色，下次打开时重试。
 
-https://github.com/gelenmedya/rustyfiles/tree/ef1bb6a6e28c8a36db47745cf823df3bd2cbafc5/crates/rf-glass
+查看[完整使用指南](docs/guide.md)，了解文件格式、快捷键冲突、从 ClipNest 升级和备份方法。
 
 ## 从源码构建
 
-需要 Windows x64、Rust MSVC 1.98 或更高版本、Visual Studio C++ 构建工具和 Windows SDK。运行以下命令执行测试并生成 target/release/GlassClip.exe。
+在 Windows x64 上准备 Rust 1.98 或更新版本的 MSVC 工具链、Visual Studio C++ 生成工具和 Windows SDK。在仓库根目录运行 PowerShell 命令。
 
 ```powershell
 .\build.ps1
 ```
 
-AVIF 构建需要 NASM。脚本优先使用 PATH 或 target/tools 中的 NASM，缺少时从 nasm.us 下载固定版本并校验 SHA-256。运行软件无需安装 NASM。中间文件默认放入系统临时目录内的 GlassClipBuild。如果临时目录含非 ASCII 字符，请先把 CARGO_TARGET_DIR 设为仅含英文字符的独立目录。
+脚本会执行 Rust 测试并生成 `target\release\GlassClip.exe`。构建 AVIF 支持需要 NASM，脚本会在本机缺少 NASM 时下载固定版本并校验 SHA-256。已安装 Node.js 时可另运行 `node --test tests/card-click.cjs` 检查界面交互。
 
-运行 node --test tests/card-click.cjs 可检查卡片交互和窗口显示时的材质请求。测试使用模拟数据。
+Rust 负责[窗口与系统集成](src/native.rs)、[剪贴板监听](src/worker.rs)和[本地存储](src/store.rs)。[前端资源](ui/)通过 Wry 和 WebView2 显示，随程序一起编译进 EXE。
 
-开发预览可使用 `cargo run --release --features preview`，需确保 NASM 可用并采用英文构建目录。预览禁止系统剪贴板监听和启动项修改，使用示例数据，点击复制仍会写入系统剪贴板。仅预览构建支持 --preview-persist 参数，可在系统临时目录保存独立的界面测试数据库。
+## 致谢
 
-另有一个需独立 Windows 窗口站权限的剪贴板读写测试，默认跳过。它使用独立子进程和全新窗口站，创建失败时会停止，不会退回交互桌面的剪贴板。
-
-```powershell
-cargo test --release worker::clipboard_roundtrip_isolated -- --ignored
-```
-
+HyperGlass 使用 [RustyFiles 的 rf-glass 引擎](https://github.com/gelenmedya/rustyfiles/tree/ef1bb6a6e28c8a36db47745cf823df3bd2cbafc5/crates/rf-glass)。该组件采用 [MIT 许可证](vendor/rf-glass/LICENSE)。[玻璃着色器](vendor/rf-glass/src/glass.hlsl)的光学模型参考了 Ivan Tomac 的 `tomacco/amazing-glass`。
