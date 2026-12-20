@@ -13,8 +13,11 @@ fn temp_db() -> Result<Store> {
 }
 #[test]
 fn encrypted_reopen_and_restore() -> Result<()> {
-    let path =
-        std::env::temp_dir().join(format!("clipnest-test-{}-{}.db", std::process::id(), now()));
+    let path = std::env::temp_dir().join(format!(
+        "glassclip-test-{}-{}.db",
+        std::process::id(),
+        now()
+    ));
     assert!(!path.exists());
     let s = Settings {
         theme: "dark".into(),
@@ -27,7 +30,7 @@ fn encrypted_reopen_and_restore() -> Result<()> {
         limit: 15,
         ..Default::default()
     };
-    let sample = "测试密文 ⋅ ClipNest-text-74fd82c3009f\n第二行";
+    let sample = "测试密文 ⋅ GlassClip-text-74fd82c3009f\n第二行";
     let img = RgbaImage::from_fn(513, 285, |x, y| Rgba([x as u8, y as u8, 60, 182]));
     {
         let mut db = Store::open(&path)?;
@@ -41,7 +44,7 @@ fn encrypted_reopen_and_restore() -> Result<()> {
     let raw = std::fs::read(&path)?;
     for pattern in [
         b"\x89PNG\r\n\x1a\n".as_slice(),
-        b"ClipNest-text-74fd82c3009f",
+        b"GlassClip-text-74fd82c3009f",
     ] {
         assert!(!raw.windows(pattern.len()).any(|p| p == pattern));
     }
@@ -129,6 +132,31 @@ fn expiry_search_and_pagination() -> Result<()> {
     Ok(())
 }
 #[test]
+fn old_materials_are_retired_without_losing_history_preferences() -> Result<()> {
+    for effect in ["solid", "acrylic", "glass"] {
+        let s = Settings::from_saved(&serde_json::to_vec(&json!({
+            "theme":"system","effect":effect,"live_glass":false,"frost":32,
+            "mode":"days","limit":9,"hotkey":"Alt+J","import_images":false
+        }))?)?;
+        assert_eq!(s.theme, "dark");
+        assert_eq!((s.frost, s.limit), (32, 9));
+        assert_eq!(s.hotkey, "Alt+J");
+        assert!(!s.import_images);
+        let saved = serde_json::to_value(&s)?;
+        assert!(saved.get("effect").is_none() && saved.get("live_glass").is_none());
+    }
+    let mut db = temp_db()?;
+    for theme in ["system", "light", "dark"] {
+        db.configure(&Settings {
+            theme: theme.into(),
+            ..Settings::default()
+        })?;
+        assert_eq!(db.settings()?.theme, theme);
+    }
+    Ok(())
+}
+
+#[test]
 fn upgrade_settings_and_validate_bounds() -> Result<()> {
     let mut s: Settings = serde_json::from_str(
         r#"{"theme":"dark","mode":"days","limit":21,"hotkey":"Ctrl+Shift+P","effect":"glass"}"#,
@@ -151,7 +179,11 @@ fn upgrade_settings_and_validate_bounds() -> Result<()> {
 #[test]
 fn document_content_encoding_and_limits() -> Result<()> {
     use std::fs;
-    let base = std::env::temp_dir().join(format!("拾贴-文本测试-{}-{}", std::process::id(), now()));
+    let base = std::env::temp_dir().join(format!(
+        "GlassClip-文本测试-{}-{}",
+        std::process::id(),
+        now()
+    ));
     fs::create_dir(&base)?;
     let mut prefs = Settings {
         text_mb: 0.5,
@@ -197,7 +229,11 @@ fn document_content_encoding_and_limits() -> Result<()> {
 #[test]
 fn local_images_to_encrypted_history() -> Result<()> {
     use std::fs;
-    let base = std::env::temp_dir().join(format!("拾贴-图片测试-{}-{}", std::process::id(), now()));
+    let base = std::env::temp_dir().join(format!(
+        "GlassClip-图片测试-{}-{}",
+        std::process::id(),
+        now()
+    ));
     fs::create_dir(&base)?;
     let mut db = temp_db()?;
     let s = Settings::default();
@@ -238,8 +274,11 @@ fn local_images_to_encrypted_history() -> Result<()> {
 }
 #[test]
 fn filenames_upgrade_search_and_stay_encrypted() -> Result<()> {
-    let path =
-        std::env::temp_dir().join(format!("clipnest-name-{}-{}.db", std::process::id(), now()));
+    let path = std::env::temp_dir().join(format!(
+        "glassclip-name-{}-{}.db",
+        std::process::id(),
+        now()
+    ));
     assert!(!path.exists());
     let s = Settings::default();
     let stamp = now();
@@ -333,7 +372,7 @@ fn hyperglass_renders_offscreen_without_screen_capture() -> Result<()> {
         .map_err(anyhow::Error::msg)
     };
     let s = Settings::default();
-    assert!(!s.live_glass);
+    assert_eq!(s.theme, "dark");
     let frame = render(&s)?;
     assert_eq!(frame[0].len(), 256 * 180 * 4);
     for alt in [

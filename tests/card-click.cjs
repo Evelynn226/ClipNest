@@ -12,7 +12,7 @@ function fixture() {
       children: [], style: {}, dataset: {}, value: '', classList: {toggle() {}},
       append(child) { this.children.push(child) },
       replaceChildren(...children) { this.children = children },
-      querySelector: element, setAttribute() {}, close() {},
+      querySelector: element, setAttribute() {}, close() {}, focus() {}, select() {},
       click() { this.onclick({detail: 0}) },
     };
   }
@@ -32,7 +32,7 @@ function fixture() {
     clearTimeout(fn) { timers.delete(fn) },
   });
   const send = window.receive;
-  send({type: 'init', doubleClickMs: 620, prefs: {theme:'light', effect:'solid'}});
+  send({type: 'init', doubleClickMs: 620, prefs: {theme:'dark', frost:58, refraction:58, saturation:44}});
   send({type:'list', token:0, items:[
     {id:1, label:'Hello', h:5}, {id:2, name:'lake.png', w:64, h:64},
   ]});
@@ -100,4 +100,19 @@ test('pinned single click keeps panel open', () => {
   const f = fixture();
   f.send({type:'top',value:true}); f.click(0,1); f.expire(); f.copied();
   assert.deepEqual(f.messages.map(m=>m.cmd), ['copy']);
+});
+
+test('each show starts live glass with the current sliders and no material switch', () => {
+  const f = fixture();
+  for (const theme of ['dark','light']) {
+    f.send({type:'init',prefs:{theme, frost:32, refraction:71, saturation:44}});
+    f.send({type:'show'});
+    assert.deepEqual(f.messages.at(-2), {
+      cmd:'material', style:{frost:32,refraction:71,saturation:44}, dark:theme==='dark',
+    });
+    f.send({type:'glassStatus',status:'running'});
+    assert.equal(f.nodes.liveStatus.textContent,'运行中');
+    f.send({type:'hidden'});
+    f.send({type:'glassStatus',status:'off'});
+  }
 });

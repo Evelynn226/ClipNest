@@ -19,14 +19,12 @@ use windows_sys::Win32::{Foundation::LocalFree, Security::Cryptography::*};
 #[serde(default)]
 pub struct Settings {
     pub theme: String,
-    pub effect: String,
     pub hotkey: String,
     pub mode: String,
     pub limit: u32,
     pub frost: u8,
     pub refraction: u8,
     pub saturation: u8,
-    pub live_glass: bool,
     pub import_images: bool,
     pub import_text: bool,
     pub text_mb: f64,
@@ -34,15 +32,13 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            theme: "system".into(),
-            effect: "glass".into(),
+            theme: "dark".into(),
             hotkey: "Ctrl+Alt+V".into(),
             mode: "count".into(),
             limit: 200,
             frost: 58,
             refraction: 58,
             saturation: 44,
-            live_glass: false,
             import_images: true,
             import_text: true,
             text_mb: 2.0,
@@ -50,10 +46,19 @@ impl Default for Settings {
     }
 }
 impl Settings {
+    pub(crate) fn from_saved(bytes: &[u8]) -> Result<Self> {
+        let mut value: Value = serde_json::from_slice(bytes)?;
+        // The old palette was tied to a material selector. Start the new one in
+        // charcoal, then honor any theme chosen and saved in GlassClip.
+        if value.get("effect").is_some() || value.get("live_glass").is_some() {
+            value["theme"] = json!("dark");
+        }
+        Ok(serde_json::from_value(value)?)
+    }
+
     pub fn validate(&self) -> Result<()> {
         ensure!(
-            matches!(self.theme.as_str(), "system" | "light" | "dark")
-                && matches!(self.effect.as_str(), "glass" | "acrylic" | "solid"),
+            matches!(self.theme.as_str(), "system" | "light" | "dark"),
             "外观选项无效"
         );
         ensure!(
@@ -230,7 +235,7 @@ impl Store {
             })
             .optional()?;
         let s: Settings = match val {
-            Some(v) => serde_json::from_slice(&v)?,
+            Some(v) => Settings::from_saved(&v)?,
             None => Settings::default(),
         };
         s.validate()?;

@@ -45,7 +45,7 @@ enum Action {
 fn database(_: &Path) -> Result<Store> {
     use store::{Clip, now};
     let mut db = if std::env::args_os().any(|a| a == "--preview-persist") {
-        Store::open(&std::env::temp_dir().join("ClipNest-ui-preview-1.1.db"))?
+        Store::open(&std::env::temp_dir().join("GlassClip-ui-preview-1.1.db"))?
     } else {
         Store::open(Path::new(":memory:"))?
     };
@@ -108,7 +108,7 @@ fn database(dir: &Path) -> Result<Store> {
 }
 fn main() {
     if let Err(e) = run() {
-        native::alert(&format!("拾贴启动失败\n{e:#}"))
+        native::alert(&format!("GlassClip 启动失败\n{e:#}"))
     }
 }
 
@@ -150,7 +150,7 @@ fn run() -> Result<()> {
         height = height.clamp(440., area.height.max(440.));
     }
     let win = WindowBuilder::new()
-        .with_title("拾贴 · ClipNest")
+        .with_title("GlassClip")
         .with_window_classname(native::CLASS)
         .with_window_icon(Icon::from_resource(32512, None).ok())
         .with_inner_size(LogicalSize::new(width, height))
@@ -363,7 +363,7 @@ fn run() -> Result<()> {
                                 v["id"].as_i64().context("无效记录")?,
                             ))?,
                             "material" => {
-                                let dark = v["dark"].as_bool().unwrap_or(false);
+                                let dark = v["dark"].as_bool().unwrap_or(true);
                                 let style: Settings = serde_json::from_value(v["style"].clone())?;
                                 style.validate()?;
                                 let status = native::material(&win, &style, dark);
@@ -373,11 +373,6 @@ fn run() -> Result<()> {
                                 let status = native::glass_status(&win);
                                 if status == "failed" {
                                     native::stop_glass(&win);
-                                    native::system_material(
-                                        &win,
-                                        "glass",
-                                        v["dark"].as_bool().unwrap_or(false),
-                                    );
                                 }
                                 send(json!({"type":"glassStatus","status":status}))
                             }

@@ -18,8 +18,9 @@ static RESTART: OnceLock<u32> = OnceLock::new();
 const TRAY: u32 = WM_APP + 113;
 const REOPEN: u32 = WM_APP + 114;
 pub const CLASS: &str = if cfg!(feature = "preview") {
-    "ClipNestPreviewWin"
+    "GlassClipPreviewWin"
 } else {
+    // Keep the legacy mutex and class to prevent two processes sharing history.db.
     "ClipNestWin1"
 };
 fn wide(s: &str) -> Vec<u16> {
@@ -30,7 +31,7 @@ pub fn alert(s: &str) {
         MessageBoxW(
             null_mut(),
             wide(s).as_ptr(),
-            wide("拾贴 · ClipNest").as_ptr(),
+            wide("GlassClip").as_ptr(),
             MB_ICONERROR,
         );
     }
@@ -75,7 +76,7 @@ fn notify(hwnd: HWND, op: u32) -> bool {
             hIcon: LoadIconW(GetModuleHandleW(null()), 32512 as *const u16),
             ..Default::default()
         };
-        let tip = wide("拾贴 · ClipNest  |  右键打开菜单");
+        let tip = wide("GlassClip  |  右键打开菜单");
         n.szTip[..tip.len()].copy_from_slice(&tip);
         Shell_NotifyIconW(op, &n) != 0
     }
@@ -86,7 +87,7 @@ fn show_menu(hwnd: HWND) {
         if menu.is_null() {
             return;
         }
-        for (i, name) in [(1, "打开拾贴"), (2, "设置"), (3, "退出拾贴")] {
+        for (i, name) in [(1, "打开 GlassClip"), (2, "设置"), (3, "退出 GlassClip")] {
             if i == 3 {
                 AppendMenuW(menu, MF_SEPARATOR, 0, null());
             }
@@ -293,67 +294,32 @@ pub fn look(s: &crate::store::Settings) -> rf_glass::LookParams {
 }
 
 pub fn material(win: &Window, s: &crate::store::Settings, dark: bool) -> &'static str {
-    let effect = s.effect.as_str();
-    if effect == "glass" && s.live_glass && win.is_visible() {
-        rf_glass::set_look(look(s));
-        if matches!(glass_status(win), "starting" | "running") {
-            rf_glass::set_dark(win.hwnd(), dark);
-            return glass_status(win);
-        }
-        stop_glass(win);
-        system_material(win, "solid", dark);
-        if rf_glass::attach(win.hwnd(), dark) {
-            rf_glass::shown(win.hwnd());
-            return glass_status(win);
-        }
-        stop_glass(win);
-        system_material(win, "glass", dark);
-        return "failed";
+    if !win.is_visible() {
+        return "off";
     }
-    stop_glass(win);
-    if system_material(win, effect, dark) {
-        "off"
-    } else {
-        "solid"
-    }
-}
-
-pub fn system_material(win: &Window, effect: &str, dark: bool) -> bool {
     unsafe {
-        let hwnd = win.hwnd() as HWND;
         let set = |key: u32, n: u32| {
-            DwmSetWindowAttribute(hwnd, key, &n as *const _ as _, 4);
+            DwmSetWindowAttribute(win.hwnd() as HWND, key, &n as *const _ as _, 4);
         };
         set(DWMWA_USE_IMMERSIVE_DARK_MODE as u32, dark as u32);
         set(DWMWA_WINDOW_CORNER_PREFERENCE as u32, DWMWCP_ROUND as u32);
     }
-    let _ = window_vibrancy::clear_blur(win);
-    let _ = window_vibrancy::clear_acrylic(win);
-    match effect {
-        "solid" => true,
-        "glass" => window_vibrancy::apply_blur(
-            win,
-            Some(if dark {
-                (22, 23, 35, 45)
-            } else {
-                (246, 247, 255, 46)
-            }),
-        )
-        .is_ok(),
-        _ => window_vibrancy::apply_acrylic(
-            win,
-            Some(if dark {
-                (23, 27, 41, 148)
-            } else {
-                (234, 240, 251, 148)
-            }),
-        )
-        .is_ok(),
+    rf_glass::set_look(look(s));
+    if matches!(glass_status(win), "starting" | "running") {
+        rf_glass::set_dark(win.hwnd(), dark);
+        return glass_status(win);
     }
+    stop_glass(win);
+    if rf_glass::attach(win.hwnd(), dark) {
+        rf_glass::shown(win.hwnd());
+        return glass_status(win);
+    }
+    stop_glass(win);
+    "failed"
 }
 
 const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
-const NAME: &str = "ClipNest";
+const NAME: &str = "GlassClip";
 fn startup_cmd() -> Result<String> {
     Ok(format!(
         "\"{}\" --silent",

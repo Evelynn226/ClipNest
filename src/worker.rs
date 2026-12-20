@@ -138,7 +138,7 @@ pub fn run(store: Arc<Mutex<Store>>, rx: Receiver<Job>, events: EventLoopProxy<A
     let db = || {
         store
             .lock()
-            .map_err(|_| anyhow::anyhow!("数据库异常，请重新打开拾贴"))
+            .map_err(|_| anyhow::anyhow!("数据库异常，请重新打开 GlassClip"))
     };
     let send = |v| {
         let _ = events.send_event(Action::Reply(v));
@@ -242,9 +242,9 @@ fn clipboard_roundtrip_isolated() -> Result<()> {
     // Never write to the interactive station, including on setup failure.
     use std::ptr::null;
     use windows_sys::Win32::System::StationsAndDesktops::*;
-    if std::env::var_os("CLIPNEST_TEST_CHILD").is_none() {
+    if std::env::var_os("GLASSCLIP_TEST_CHILD").is_none() {
         let status = std::process::Command::new(std::env::current_exe()?)
-            .env("CLIPNEST_TEST_CHILD", "1")
+            .env("GLASSCLIP_TEST_CHILD", "1")
             .args([
                 "--exact",
                 "--ignored",
@@ -257,7 +257,7 @@ fn clipboard_roundtrip_isolated() -> Result<()> {
     }
     unsafe {
         let original = GetProcessWindowStation();
-        let name: Vec<_> = format!("ClipNestTest-{}\0", std::process::id())
+        let name: Vec<_> = format!("GlassClipTest-{}\0", std::process::id())
             .encode_utf16()
             .collect();
         let station = CreateWindowStationW(name.as_ptr(), 0, 0x02000000, null());

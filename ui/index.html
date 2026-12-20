@@ -1,23 +1,16 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="dark">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>拾贴 · ClipNest</title>
+<title>GlassClip</title>
 <style>/*CSS*/</style>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
- <filter id="lens" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
-  <feImage id="lensMap" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="map"/>
-  <feDisplacementMap id="bend" in="SourceGraphic" in2="map" scale="0" xChannelSelector="R" yChannelSelector="G"/>
- </filter>
-</svg>
 <div id="app">
-<div id="light" aria-hidden="true"></div>
 <header>
   <img class="logo" alt="" src="data:image/png;base64,__LOGO__">
-  <h1>拾贴</h1><span class="wordmark">ClipNest</span>
+  <h1>GlassClip</h1>
   <div class="space"></div>
   <button id="pin" data-icon="pin" title="窗口置顶"></button>
   <button id="settings" data-icon="settings" title="设置"></button>
@@ -40,22 +33,22 @@
       <svg class="art" viewBox="0 0 190 142" fill="none">
         <defs>
           <linearGradient id="teal" x2=".6" y2="1"><stop stop-color="#96efe3"/><stop offset="1" stop-color="#43b6c7"/></linearGradient>
-          <linearGradient id="blue" x2=".76" y2="1"><stop stop-color="#b2c7ff"/><stop offset="1" stop-color="#6967e8"/></linearGradient>
+          <linearGradient id="jade" x2=".76" y2="1"><stop stop-color="#82cfbc"/><stop offset="1" stop-color="#167566"/></linearGradient>
         </defs>
-        <ellipse cx="95" cy="124" rx="56" ry="6" fill="#6565c8" opacity=".09"/>
+        <ellipse cx="95" cy="124" rx="56" ry="6" fill="#102b25" opacity=".09"/>
         <g transform="rotate(-15 80 66)" stroke="#eafffb" stroke-width="1.8">
           <rect x="47" y="22" width="70" height="84" rx="15" fill="url(#teal)"/>
           <circle cx="67" cy="44" r="6" fill="white" stroke="none"/>
           <path d="M48 74l22-18 14 15 12-10 19 16" stroke-width="4" stroke-linejoin="round"/>
         </g>
         <g transform="rotate(12 114 77)">
-          <rect x="73" y="35" width="74" height="83" rx="15" fill="url(#blue)" fill-opacity=".95" stroke="#f4f8ff" stroke-width="2"/>
-          <rect x="92" y="28" width="36" height="15" rx="7" fill="#f6f7ff" stroke="#c3cffd" stroke-width="2"/>
+          <rect x="73" y="35" width="74" height="83" rx="15" fill="url(#jade)" fill-opacity=".95" stroke="#f4f8ff" stroke-width="2"/>
+          <rect x="92" y="28" width="36" height="15" rx="7" fill="#f3faf7" stroke="#b7d8cd" stroke-width="2"/>
           <path d="M90 63h39M90 77h29M90 91h15" stroke="white" stroke-width="5.5" stroke-linecap="round"/>
         </g>
-        <path d="M150 8q1 14 14 15-13 1-14 15-2-14-15-15 13-1 15-15" fill="#9c97ff"/>
+        <path d="M150 8q1 14 14 15-13 1-14 15-2-14-15-15 13-1 15-15" fill="#75d9ba"/>
         <path d="M27 79q1 10 10 11-9 1-10 11-1-10-10-11 9-1 10-11" fill="#59c9ba"/>
-        <circle cx="34" cy="38" r="3.5" fill="#f9bf72"/><circle cx="164" cy="89" r="4" fill="#87a6fa"/>
+        <circle cx="34" cy="38" r="3.5" fill="#f9bf72"/><circle cx="164" cy="89" r="4" fill="#92c8b2"/>
       </svg>
       <h2></h2><p></p>
     </div>
@@ -74,18 +67,15 @@
     <h3>外观</h3>
     <section>
       <div class="row"><b>主题</b>
-        <div class="seg" id="theme"><button data-value="system">跟随系统</button><button data-value="light">浅色</button><button data-value="dark">深色</button></div>
+        <div class="seg" id="theme"><button data-value="system">跟随系统</button><button data-value="light">浅色</button><button data-value="dark">炭黑</button></div>
       </div>
-      <div class="row"><b>窗口材质</b>
-        <div class="seg" id="effect"><button data-value="solid">纯色</button><button data-value="acrylic">亚克力</button><button data-value="glass">HyperGlass</button></div>
-      </div>
-      <div id="glassOptions" hidden>
+      <div id="glassOptions">
+        <div class="row liveRow"><b>HyperGlass</b><span>实时桌面折射</span><span id="liveStatus" role="status">待启动</span></div>
         <div class="row"><label for="frost">磨砂度</label><input id="frost" type="range" min="0" max="100"><output for="frost" id="frostValue"></output></div>
         <div class="row"><label for="refraction">折射度</label><input id="refraction" type="range" min="0" max="100"><output for="refraction" id="refractionValue"></output></div>
         <div class="row"><label for="saturation">饱和度</label><input id="saturation" type="range" min="0" max="100"><output for="saturation" id="saturationValue"></output></div>
         <div class="glassNote"><span>拖动滑块实时预览</span><button id="resetGlass">恢复默认</button></div>
-        <div class="row liveRow"><label for="liveGlass">实时桌面折射</label><span id="liveStatus">标准玻璃</span><input type="checkbox" id="liveGlass" role="switch"></div>
-        <p class="fileNote">使用 RustyFiles 引擎在本机读取屏幕，实时折射窗口背后的画面。不会保存或上传画面，部分系统截图时会隐藏拾贴。</p>
+        <p class="fileNote">窗口显示时在本机实时处理桌面画面，不保存、不上传。部分系统截图或共享屏幕时会隐藏 GlassClip。</p>
       </div>
     </section>
     <h3>复制本地文件</h3>
@@ -110,7 +100,7 @@
     </section>
     <p class="privacy"><i data-icon="lock"></i>历史内容使用 Windows 当前账户加密，保存在程序旁的 data 文件夹。</p>
   </div>
-  <footer><button id="quit"><i data-icon="quit"></i>退出拾贴</button><div class="space"></div><button id="cancel">取消</button><button id="save" class="primary">保存设置</button></footer>
+  <footer><button id="quit"><i data-icon="quit"></i>退出 GlassClip</button><div class="space"></div><button id="cancel">取消</button><button id="save" class="primary">保存设置</button></footer>
 </main>
 <dialog id="detail">
  <div class="panelhead"><h2>内容预览</h2><div class="space"></div><button id="closePreview" data-icon="close" title="关闭预览"></button></div>

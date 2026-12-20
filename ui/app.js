@@ -34,71 +34,24 @@ function toast(text,delay=2300){
  clearTimeout(toastTimer);$('toast').textContent=text;$('toast').hidden=false;
  toastTimer=setTimeout(()=>$('toast').hidden=true,delay);
 }
-// The displacement map bends only the glass illumination, never the text or thumbnails.
-function lensMap(){
- const canvas=document.createElement('canvas');
- const w=canvas.width=Math.min(720,Math.ceil(innerWidth/2));
- const h=canvas.height=Math.min(900,Math.ceil(innerHeight/2));
- if(!w||!h)return;
- const ctx=canvas.getContext('2d'),data=ctx.createImageData(w,h);
- const radius=Math.min(w,h)*.12;
- for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-  const i=(y*w+x)*4;
-  const edge=(p,max)=>Math.sin(Math.PI*Math.min(1,Math.min(p,max-1-p)/radius))*(p<max/2?1:-1);
-  data.data[i]=128+120*edge(x,w);
-  data.data[i+1]=128+120*edge(y,h);
-  data.data[i+3]=255;
- }
- ctx.putImageData(data,0,0);
- $('lensMap').setAttribute('href',canvas.toDataURL());
-}
-let lensTimer;
-window.addEventListener('resize',()=>{clearTimeout(lensTimer);lensTimer=setTimeout(lensMap,120)});
-function glass(p){
- const f=p.frost/100,r=p.refraction/100,s=p.saturation/100;
- const style=document.documentElement.style;
- style.setProperty('--mist',.52+.43*f);
- style.setProperty('--chroma',s*1.7);
- style.setProperty('--colorBoost',.92+s*.75);
- style.setProperty('--blur',32*f+'px');
- style.setProperty('--glint',r);
- style.setProperty('--rim',2+r*19+'px');
- $('bend').setAttribute('scale',r*54);
- $('frostValue').value=p.frost+'%';
- $('refractionValue').value=p.refraction+'%';
- $('saturationValue').value=p.saturation+'%';
-}
 let glassTimer;
 function updateGlass(status){
  clearTimeout(glassTimer);
- const root=document.documentElement;
- root.classList.toggle('live',status==='running');
- $('liveStatus').textContent=({running:'实时渲染',starting:'启动中…',off:'标准玻璃',failed:'已回退',solid:'纯色'})[status];
- if(status==='failed')toast('实时折射不可用，已切换为标准玻璃',3600);
- if(status==='solid'){root.classList.remove('acrylic','glass');toast('系统不支持该材质，已使用纯色')}
+ document.documentElement.classList.toggle('live',status==='running');
+ $('liveStatus').textContent=({running:'运行中',starting:'启动中…',off:'待启动',failed:'暂不可用'})[status];
+ if(status==='failed')toast('实时折射暂不可用，下次打开窗口时会重试',3600);
  if(status==='running'||status==='starting'){
-  glassTimer=setTimeout(()=>post('glassStatus',{dark:root.classList.contains('dark')}),status==='starting'?150:2000);
+  glassTimer=setTimeout(()=>post('glassStatus'),status==='starting'?150:2000);
  }
-}
-function material(p,dark=document.documentElement.classList.contains('dark')){
- const {effect,live_glass,frost,refraction,saturation}=p;
- post('material',{style:{effect,live_glass,frost,refraction,saturation},dark});
 }
 function apply(p){
  const dark=p.theme==='dark'||(p.theme==='system'&&media.matches);
- document.documentElement.className=(dark?'dark ':'')+p.effect;
- if(p.effect==='glass'){
-  if(!$('lensMap').hasAttribute('href'))lensMap();
-  glass(p);
- }
- material(p,dark);
+ document.documentElement.classList.toggle('dark',dark);
+ for(const name of ['frost','refraction','saturation'])$(name+'Value').value=p[name]+'%';
+ const {frost,refraction,saturation}=p;
+ post('material',{style:{frost,refraction,saturation},dark});
 }
 media.onchange=()=>apply(draft||prefs);
-document.addEventListener('pointermove',e=>{
- if(!document.documentElement.classList.contains('glass'))return;
- $('app').style.setProperty('--mx',e.clientX+'px');
- $('app').style.setProperty('--my',e.clientY+'px');
-});
 document.querySelector('header').onmousedown=e=>{
  if(!e.target.closest('button')&&e.button===0)post('drag');
 };
@@ -250,11 +203,9 @@ $('pause').onclick=()=>post('pause');
 $('hide').onclick=()=>post('hide');
 $('quit').onclick=()=>post('quit');
 function renderDraft(){
- for(const name of ['theme','effect','mode']){
+ for(const name of ['theme','mode']){
   for(const b of $(name).children)b.classList.toggle('on',b.dataset.value===draft[name]);
  }
- $('glassOptions').hidden=draft.effect!=='glass';
- $('liveGlass').checked=draft.live_glass;
  for(const name of ['frost','refraction','saturation'])$(name).value=draft[name];
  const days=draft.mode==='days';
  $('unit').textContent=days?'天':'条';$('limit').max=days?3650:10000;
@@ -262,10 +213,9 @@ function renderDraft(){
  $('record').textContent=recording?'请按组合键…':draft.hotkey;
 }
 for(const name of ['frost','refraction','saturation']){
- $(name).oninput=()=>{draft[name]=Number($(name).value);glass(draft);if(draft.live_glass)material(draft)};
+ $(name).oninput=()=>{draft[name]=Number($(name).value);apply(draft)};
 }
 $('resetGlass').onclick=()=>{draft.frost=58;draft.refraction=58;draft.saturation=44;renderDraft();apply(draft)};
-$('liveGlass').onchange=()=>{draft.live_glass=$('liveGlass').checked;apply(draft)};
 $('import_text').onchange=()=>{
  $('fileLimit').hidden=!$('import_text').checked;
  $('text_mb').disabled=!$('import_text').checked;
@@ -284,7 +234,7 @@ function home(){
 $('back').onclick=$('cancel').onclick=home;
 $('settings').onclick=()=>$('panel').hidden?openSettings():home();
 $('keys').onclick=openSettings;
-for(const name of ['theme','effect','mode']){
+for(const name of ['theme','mode']){
  for(const b of $(name).children)b.onclick=()=>{
   if(draft[name]===b.dataset.value)return;
   draft[name]=b.dataset.value;
@@ -339,12 +289,12 @@ window.receive=m=>{
  switch(m.type){
   case 'init':
    doubleClickMs=m.doubleClickMs||500;
-   prefs=m.prefs;startup=m.startup;registered=m.registered;keys();apply(prefs);break;
+   prefs=m.prefs;startup=m.startup;registered=m.registered;keys();break;
   case 'hidden':cancelCard();break;
   case 'resetSearch':resetSearch();break;
   case 'show':
    cancelCard();
-   if((draft||prefs).live_glass)apply(draft||prefs);
+   apply(draft||prefs);
    if(m.settings){if(!draft)openSettings();query()}
    else if(!draft&&!document.querySelector('dialog[open]')){query();$('search').focus();$('search').select()}
    if(m.warning)toast(m.warning,4800);break;

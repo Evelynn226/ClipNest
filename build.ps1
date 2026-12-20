@@ -20,7 +20,7 @@ try {
     }
     # NASM and the Windows linker need an ASCII intermediate path.
     if (-not $env:CARGO_TARGET_DIR) {
-        $env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'ClipNestBuild11'
+        $env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'GlassClipBuild'
     }
     cargo test --locked --release
     if ($LASTEXITCODE -ne 0) {throw 'Tests failed'}
@@ -28,8 +28,8 @@ try {
     if ($LASTEXITCODE -ne 0) {throw 'Build failed'}
     $out = Join-Path $PSScriptRoot 'target\release'
     New-Item -ItemType Directory -Path $out -Force | Out-Null
-    $binary = Join-Path $env:CARGO_TARGET_DIR 'release\clipnest.exe'
-    $result = Join-Path $out 'clipnest.exe'
+    $binary = Join-Path $env:CARGO_TARGET_DIR 'release\glassclip.exe'
+    $result = Join-Path $out 'GlassClip.exe'
     if ((Resolve-Path -LiteralPath $binary).Path -ne $result) {
         Copy-Item -LiteralPath $binary -Destination $result -Force
     }
