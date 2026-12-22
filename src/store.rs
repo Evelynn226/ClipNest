@@ -15,6 +15,13 @@ use std::{
 };
 use windows_sys::Win32::{Foundation::LocalFree, Security::Cryptography::*};
 
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Material {
+    HyperGlass,
+    Acrylic,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
 pub struct Settings {
@@ -22,6 +29,10 @@ pub struct Settings {
     pub hotkey: String,
     pub mode: String,
     pub limit: u32,
+    pub material: Material,
+    pub acrylic_transparency: u8,
+    pub acrylic_hue: u16,
+    pub acrylic_saturation: u8,
     pub frost: u8,
     pub refraction: u8,
     pub saturation: u8,
@@ -36,6 +47,10 @@ impl Default for Settings {
             hotkey: "Ctrl+Alt+V".into(),
             mode: "count".into(),
             limit: 200,
+            material: Material::HyperGlass,
+            acrylic_transparency: 54,
+            acrylic_hue: 160,
+            acrylic_saturation: 14,
             frost: 58,
             refraction: 58,
             saturation: 44,
@@ -60,6 +75,12 @@ impl Settings {
         ensure!(
             matches!(self.theme.as_str(), "system" | "light" | "dark"),
             "外观选项无效"
+        );
+        ensure!(
+            self.acrylic_transparency <= 100
+                && self.acrylic_hue <= 360
+                && self.acrylic_saturation <= 100,
+            "亚克力透明度和饱和度应为 0–100%，色调应为 0–360°"
         );
         ensure!(
             self.frost <= 100 && self.refraction <= 100 && self.saturation <= 100,

@@ -69,13 +69,24 @@
       <div class="row"><b>主题</b>
         <div class="seg" id="theme"><button data-value="system">跟随系统</button><button data-value="light">浅色</button><button data-value="dark">炭黑</button></div>
       </div>
+      <div class="row"><b>窗口材质</b>
+        <div class="seg" id="material"><button data-value="hyperglass">HyperGlass</button><button data-value="acrylic">亚克力</button></div>
+      </div>
       <div id="glassOptions">
-        <div class="row liveRow"><b>HyperGlass</b><span>实时桌面折射</span><span id="liveStatus" role="status">待启动</span></div>
-        <div class="row"><label for="frost">磨砂度</label><input id="frost" type="range" min="0" max="100"><output for="frost" id="frostValue"></output></div>
-        <div class="row"><label for="refraction">折射度</label><input id="refraction" type="range" min="0" max="100"><output for="refraction" id="refractionValue"></output></div>
-        <div class="row"><label for="saturation">饱和度</label><input id="saturation" type="range" min="0" max="100"><output for="saturation" id="saturationValue"></output></div>
+        <div class="row liveRow"><span id="materialName">实时桌面折射</span><span id="liveStatus" role="status">待启动</span></div>
+        <div id="hyperSliders">
+          <div class="row"><label for="frost">磨砂度</label><input id="frost" type="range" min="0" max="100"><output for="frost" id="frostValue"></output></div>
+          <div class="row"><label for="refraction">折射度</label><input id="refraction" type="range" min="0" max="100"><output for="refraction" id="refractionValue"></output></div>
+          <div class="row"><label for="saturation">饱和度</label><input id="saturation" type="range" min="0" max="100"><output for="saturation" id="saturationValue"></output></div>
+        </div>
+        <div id="acrylicSliders" hidden>
+          <div class="row"><label for="acrylic_transparency">透明度</label><input id="acrylic_transparency" type="range" min="0" max="100"><output for="acrylic_transparency" id="acrylic_transparencyValue"></output></div>
+          <div class="row"><label for="acrylic_hue">色调</label><input id="acrylic_hue" type="range" min="0" max="360"><output for="acrylic_hue" id="acrylic_hueValue"></output></div>
+          <div class="row"><label for="acrylic_saturation">饱和度</label><input id="acrylic_saturation" type="range" min="0" max="100"><output for="acrylic_saturation" id="acrylic_saturationValue"></output></div>
+        </div>
         <div class="glassNote"><span>拖动滑块实时预览</span><button id="resetGlass">恢复默认</button></div>
-        <p class="fileNote">窗口显示时在本机实时处理桌面画面，不保存、不上传。部分系统截图或共享屏幕时会隐藏 GlassClip。</p>
+        <p class="fileNote" id="hyperNote">在本机实时处理桌面画面，不保存、不上传。部分系统截图或共享屏幕时会隐藏 GlassClip。</p>
+        <p class="fileNote" id="acrylicNote" hidden>使用 Windows 系统模糊，无需采集桌面。透明度越高，底色越淡。请在系统设置中开启透明效果。</p>
       </div>
     </section>
     <h3>复制本地文件</h3>

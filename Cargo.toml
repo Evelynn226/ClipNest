@@ -1,10 +1,11 @@
 [package]
 name = "glassclip"
-version = "1.3.0"
+version = "1.3.1"
 edition = "2024"
 description = "GlassClip"
 
 [dependencies]
+window-vibrancy = "0.8.1"
 rf-glass = { path = 'vendor/rf-glass' }
 avif-decode = {version="3",default-features=false}
 avif-parse = "2.1"

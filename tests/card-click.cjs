@@ -9,7 +9,7 @@ function fixture() {
   const nodes = {}, messages = [], timers = new Map(), events = {};
   function element() {
     return {
-      children: [], style: {}, dataset: {}, value: '', classList: {toggle() {}},
+      children: [], style: {setProperty(k,v){this[k]=v}}, dataset: {}, value: '', classList: {toggle(k,value) { this[k]=value }},
       append(child) { this.children.push(child) },
       replaceChildren(...children) { this.children = children },
       querySelector: element, setAttribute() {}, close() {}, focus() {}, select() {},
@@ -26,14 +26,18 @@ function fixture() {
     addEventListener: document.addEventListener,
     ipc: {postMessage: value => messages.push(JSON.parse(value))},
   };
+  for(const [name,options] of Object.entries({material:['hyperglass','acrylic'],theme:['system','light','dark']})){
+    const group=document.getElementById(name);
+    for(const value of options){const b=element();b.dataset.value=value;group.append(b)}
+  }
   script.runInNewContext({
     document, window, matchMedia: () => ({}), setInterval() {},
     setTimeout(fn, delay) { timers.set(fn, delay); return fn },
     clearTimeout(fn) { timers.delete(fn) },
   });
   const send = window.receive;
-  send({type: 'init', doubleClickMs: 620, prefs: {theme:'dark', frost:58, refraction:58, saturation:44}});
-  send({type:'list', token:0, items:[
+  send({type: 'init', doubleClickMs: 620, prefs: {theme:'dark',hotkey:'Ctrl+Alt+V',mode:'count',limit:200,material:'hyperglass',frost:58,refraction:58,saturation:44,acrylic_hue:160,acrylic_transparency:54,acrylic_saturation:14}});
+  send({type:'list', token:0, counts:{all:2}, items:[
     {id:1, label:'Hello', h:5}, {id:2, name:'lake.png', w:64, h:64},
   ]});
   messages.length = 0;
@@ -102,17 +106,61 @@ test('pinned single click keeps panel open', () => {
   assert.deepEqual(f.messages.map(m=>m.cmd), ['copy']);
 });
 
-test('each show starts live glass with the current sliders and no material switch', () => {
-  const f = fixture();
-  for (const theme of ['dark','light']) {
-    f.send({type:'init',prefs:{theme, frost:32, refraction:71, saturation:44}});
-    f.send({type:'show'});
-    assert.deepEqual(f.messages.at(-2), {
-      cmd:'material', style:{frost:32,refraction:71,saturation:44}, dark:theme==='dark',
-    });
+test('native show starts before WebView and hiding shields the previous frame', () => {
+  const f=fixture();
+  for(let i=0;i<3;i++){
+    f.send({type:'show',status:'starting'});
+    assert.equal(f.document.documentElement.classList.live,false);
     f.send({type:'glassStatus',status:'running'});
-    assert.equal(f.nodes.liveStatus.textContent,'运行中');
+    assert.equal(f.document.documentElement.classList.live,true);
     f.send({type:'hidden'});
-    f.send({type:'glassStatus',status:'off'});
+    assert.equal(f.document.documentElement.classList.live,false);
   }
+  assert.ok(f.messages.every(x=>x.cmd==='list'));
 });
+test('acrylic previews adjust tint without restarting the native backdrop; cancel restores glass',()=>{
+  const f=fixture(), n=f.nodes, root=f.document.documentElement;
+  f.send({type:'show',settings:true,status:'running'});
+  n.material.children[1].click();
+  assert.equal(f.messages.at(-1).style.material,'acrylic');
+  f.send({type:'glassStatus',status:'acrylic'});
+  assert.ok(!root.classList.live && root.classList.acrylic);
+  assert.ok(n.hyperSliders.hidden && !n.acrylicSliders.hidden);
+  const count=f.messages.length;
+  for(const [id,v] of [['acrylic_transparency',80],['acrylic_hue',210],['acrylic_saturation',64]]){
+    n[id].value=String(v);n[id].oninput();
+  }
+  assert.equal(f.messages.length,count);
+  assert.equal(n.acrylic_hueValue.value,'210°');
+  assert.equal(root.style['--sat'],'64%');
+  assert.ok(Math.abs(Number(root.style['--tint-alpha'])-.2)<.001);
+  n.cancel.click();
+  assert.equal(f.messages.at(-2).style.material,'hyperglass');
+  f.send({type:'glassStatus',status:'running'});
+  assert.ok(!root.classList.acrylic && root.classList.live);
+});
+test('each material keeps its sliders through switches, reset and save',()=>{
+  const f=fixture(), n=f.nodes;
+  f.send({type:'show',settings:true,status:'running'});
+  n.frost.value=33;n.frost.oninput();
+  n.material.children[1].click();
+  n.acrylic_saturation.value=90;n.acrylic_saturation.oninput();
+  n.material.children[0].click();
+  assert.equal(n.frost.value,33);
+  n.material.children[1].click();
+  assert.equal(n.acrylic_saturation.value,90);
+  n.resetGlass.click();
+  assert.equal(n.acrylic_saturation.value,14);
+  n.acrylic_hue.value=42;n.acrylic_hue.oninput();
+  n.limit.reportValidity=n.text_mb.reportValidity=()=>true;
+  n.save.click();
+  const m=f.messages.at(-1);
+  assert.equal(m.cmd,'save');
+  assert.deepEqual([m.prefs.material,m.prefs.frost,m.prefs.acrylic_hue],['acrylic',33,42]);
+  f.send({type:'saved',prefs:m.prefs});
+  f.send({type:'hidden'});f.send({type:'show',status:'acrylic'});
+  assert.ok(f.document.documentElement.classList.acrylic);
+  assert.equal(f.document.documentElement.style['--hue'],'42');
+});
+
+

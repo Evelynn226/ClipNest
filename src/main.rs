@@ -222,6 +222,7 @@ fn run() -> Result<()> {
     let mut ready = false;
     let mut resize_origin = None;
     let mut initial = !silent;
+    let mut backdrop = native::Backdrop::new(&prefs, &win);
 
     let event_handler = move |ev: Event<'_, Action>,
                               _: &tao::event_loop::EventLoopWindowTarget<Action>,
@@ -230,23 +231,26 @@ fn run() -> Result<()> {
         let send = |v: Value| {
             let _ = web.evaluate_script(&format!("window.receive({v})"));
         };
-        let show = |settings: bool, warning: &mut String| {
+        let show = |settings: bool, warning: &mut String, backdrop: &mut native::Backdrop| {
+            let reopening = !win.is_visible();
             paste::before_activation(hwnd);
             win.set_visible(true);
             win.set_minimized(false);
+            let status = backdrop.apply(&win, reopening);
             unsafe {
                 SetForegroundWindow(hwnd);
             }
             win.set_focus();
             let _ = web.focus();
-            send(json!({"type":"show","settings":settings,"warning":std::mem::take(warning)}))
+            send(
+                json!({"type":"show","status":status,"settings":settings,"warning":std::mem::take(warning)}),
+            )
         };
-        let hide = || {
+        let hide = |backdrop: &mut native::Backdrop| {
             paste::reset();
             win.set_visible(false);
-            native::stop_glass(&win);
-            send(json!({"type":"hidden"}));
-            send(json!({"type":"glassStatus","status":"off"}))
+            backdrop.hide();
+            send(json!({"type":"hidden"}))
         };
         let remember_size = || -> Result<()> {
             if !win.is_minimized() && !win.is_maximized() {
@@ -260,7 +264,7 @@ fn run() -> Result<()> {
                 Event::WindowEvent {
                     event: WindowEvent::CloseRequested,
                     ..
-                } => hide(),
+                } => hide(&mut backdrop),
                 Event::UserEvent(a) => match a {
                     Action::Quit => *flow = ControlFlow::Exit,
                     Action::SaveSize => remember_size()?,
@@ -275,16 +279,16 @@ fn run() -> Result<()> {
                     }
                     Action::Show(settings) => {
                         if ready {
-                            show(settings, &mut warning)
+                            show(settings, &mut warning, &mut backdrop)
                         } else {
                             initial = true
                         }
                     }
                     Action::Toggle => {
                         if win.is_visible() && unsafe { GetForegroundWindow() } == hwnd {
-                            hide()
+                            hide(&mut backdrop)
                         } else if ready {
-                            show(false, &mut warning)
+                            show(false, &mut warning, &mut backdrop)
                         } else {
                             initial = true
                         }
@@ -300,10 +304,10 @@ fn run() -> Result<()> {
                                         "doubleClickMs":unsafe { windows_sys::Win32::UI::Input::KeyboardAndMouse::GetDoubleClickTime() }}),
                                 );
                                 if initial {
-                                    show(false, &mut warning)
+                                    show(false, &mut warning, &mut backdrop)
                                 }
                             }
-                            "hide" => hide(),
+                            "hide" => hide(&mut backdrop),
                             "quit" => *flow = ControlFlow::Exit,
                             "startResize" => {
                                 resize_origin = if win.is_maximized() {
@@ -355,7 +359,7 @@ fn run() -> Result<()> {
                                 paste::perform(hwnd, request, seq)?;
                                 if !win.is_always_on_top() {
                                     send(json!({"type":"resetSearch"}));
-                                    hide();
+                                    hide(&mut backdrop);
                                 }
                             }
                             "star" | "delete" | "preview" => tx.send(Job::Item(
@@ -366,14 +370,9 @@ fn run() -> Result<()> {
                                 let dark = v["dark"].as_bool().unwrap_or(true);
                                 let style: Settings = serde_json::from_value(v["style"].clone())?;
                                 style.validate()?;
-                                let status = native::material(&win, &style, dark);
-                                send(json!({"type":"glassStatus","status":status}))
-                            }
-                            "glassStatus" => {
-                                let status = native::glass_status(&win);
-                                if status == "failed" {
-                                    native::stop_glass(&win);
-                                }
+                                backdrop.style = style;
+                                backdrop.dark = dark;
+                                let status = backdrop.apply(&win, false);
                                 send(json!({"type":"glassStatus","status":status}))
                             }
                             "save" => {
@@ -416,9 +415,14 @@ fn run() -> Result<()> {
                         }
                     }
                 },
+                Event::MainEventsCleared => {
+                    if let Some(status) = backdrop.poll(&win) {
+                        send(json!({"type":"glassStatus","status":status}));
+                    }
+                }
                 Event::LoopDestroyed => {
                     let _ = remember_size();
-                    native::stop_glass(&win);
+                    backdrop.clear(&win);
                     native::detach(hwnd, key);
                     let _ = tx.send(Job::Stop);
                     if let Some(worker) = handle.take() {
@@ -429,6 +433,11 @@ fn run() -> Result<()> {
             }
             Ok(())
         })();
+        if let Some(deadline) = backdrop.next_check
+            && matches!(*flow, ControlFlow::Wait)
+        {
+            *flow = ControlFlow::WaitUntil(deadline);
+        }
         if let Err(e) = result {
             send(json!({"type":"error","message":format!("{e:#}")}))
         }

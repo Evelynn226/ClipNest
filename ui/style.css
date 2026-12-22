@@ -15,6 +15,12 @@
 html,body,#app{margin:0;width:100%;height:100%;overflow:hidden}
 body{font:14px "Segoe UI Variable Text","Microsoft YaHei UI",sans-serif;color:var(--ink);user-select:none}
 #app{display:flex;flex-direction:column;border:1px solid var(--stroke);border-radius:9px;background:var(--base);position:relative}
+.acrylic #app{
+ background:hsl(var(--hue) var(--sat) var(--lightness) / var(--tint-alpha));
+ box-shadow:inset 0 1px #ffffff24;
+ --panel:hsl(var(--hue) calc(var(--sat) * .42) 98% / var(--panel-alpha));
+}
+.dark.acrylic #app{--panel:hsl(var(--hue) calc(var(--sat) * .42) 15% / var(--panel-alpha))}
 .live #app{
  background:linear-gradient(rgb(var(--pane)/var(--veil)),rgb(var(--pane)/var(--veil))) center/calc(100% - 16px) calc(100% - 16px) no-repeat,
  linear-gradient(to right,rgb(var(--pane)/var(--edge)),rgb(var(--pane)/var(--veil)) 8px) left 8px/8px calc(100% - 16px) no-repeat,
@@ -141,8 +147,11 @@ dialog .panelhead{margin:12px 12px 10px 20px}
 .resize.se::after{content:'';position:absolute;right:3px;bottom:3px;width:10px;height:10px;opacity:.5;background:linear-gradient(135deg,transparent 40%,var(--muted) 41% 48%,transparent 49% 62%,var(--muted) 63% 70%,transparent 71%)}
 
 .liveRow{gap:10px;color:var(--muted);font-size:12px}
-.liveRow b{font-weight:600;color:var(--ink)}
-.live #liveStatus{color:var(--accent)}
+.liveRow{min-height:34px}
+#acrylic_hue::-webkit-slider-runnable-track{height:6px;border-radius:6px;background:linear-gradient(90deg,#e88181,#e1c869,#61ce85,#4ecfcc,#7798f1,#d786eb,#e88181)}
+#acrylic_hue::-webkit-slider-thumb{margin-top:-5px}
+#glassOptions .row:not(.liveRow){min-height:44px}
+.live #liveStatus,.acrylic #liveStatus{color:var(--accent)}
 #liveStatus{margin-left:auto;font-size:12px;margin-right:5px;color:var(--muted)}
 #items{grid-template-columns:minmax(0,1fr)}
 .picInfo,.filename,#detail h2{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

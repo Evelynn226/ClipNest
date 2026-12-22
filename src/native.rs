@@ -1,5 +1,9 @@
-use crate::Action;
+use crate::{
+    Action,
+    store::{Material, Settings},
+};
 use anyhow::{Context, Result, bail, ensure};
+use std::time::{Duration, Instant};
 use std::{
     ptr::{null, null_mut},
     sync::OnceLock,
@@ -269,21 +273,6 @@ pub fn resize(hwnd: HWND, mut r: RECT, edge: &str, dx: f64, dy: f64, scale: f64)
     Ok(())
 }
 
-pub fn stop_glass(win: &Window) {
-    if !matches!(rf_glass::state(win.hwnd()), rf_glass::GlassState::Off) {
-        rf_glass::detach(win.hwnd());
-    }
-}
-
-pub fn glass_status(win: &Window) -> &'static str {
-    match rf_glass::state(win.hwnd()) {
-        rf_glass::GlassState::Off => "off",
-        rf_glass::GlassState::Failed(_) => "failed",
-        rf_glass::GlassState::Starting => "starting",
-        rf_glass::GlassState::Running => "running",
-    }
-}
-
 pub fn look(s: &crate::store::Settings) -> rf_glass::LookParams {
     rf_glass::LookParams {
         frost: s.frost.into(),
@@ -293,29 +282,143 @@ pub fn look(s: &crate::store::Settings) -> rf_glass::LookParams {
     }
 }
 
-pub fn material(win: &Window, s: &crate::store::Settings, dark: bool) -> &'static str {
-    if !win.is_visible() {
-        return "off";
+// Track the preview independently of saved settings: hiding a settings draft does
+// not discard it. Only the main thread changes window composition.
+pub struct Backdrop {
+    pub style: Settings,
+    pub dark: bool,
+    acrylic: bool,
+    fresh_after: Option<u64>,
+    checking_since: Instant,
+    pub next_check: Option<Instant>,
+    status: &'static str,
+}
+
+impl Backdrop {
+    pub fn new(style: &Settings, win: &Window) -> Self {
+        Self {
+            style: style.clone(),
+            dark: style.theme == "dark"
+                || (style.theme == "system" && win.theme() == tao::window::Theme::Dark),
+            acrylic: false,
+            fresh_after: None,
+            checking_since: Instant::now(),
+            next_check: None,
+            status: "off",
+        }
     }
-    unsafe {
-        let set = |key: u32, n: u32| {
-            DwmSetWindowAttribute(win.hwnd() as HWND, key, &n as *const _ as _, 4);
+
+    pub fn hide(&mut self) {
+        // rf-glass idles hidden windows and closes unused monitor sessions after
+        // its grace period. Keep the device and composition target for shown().
+        self.next_check = None;
+        self.fresh_after = None;
+        self.status = "off";
+    }
+
+    fn detach_glass(&mut self, win: &Window) {
+        self.hide();
+        if !matches!(rf_glass::state(win.hwnd()), rf_glass::GlassState::Off) {
+            rf_glass::detach(win.hwnd());
+        }
+    }
+
+    pub fn clear(&mut self, win: &Window) {
+        self.detach_glass(win);
+        if self.acrylic {
+            let _ = window_vibrancy::clear_acrylic(win);
+            self.acrylic = false;
+        }
+    }
+
+    pub fn apply(&mut self, win: &Window, reopening: bool) -> &'static str {
+        if !win.is_visible() {
+            return "off";
+        }
+        let hwnd = win.hwnd();
+        unsafe {
+            let set = |key: u32, n: u32| {
+                DwmSetWindowAttribute(hwnd as HWND, key, &n as *const _ as _, 4);
+            };
+            set(DWMWA_USE_IMMERSIVE_DARK_MODE as u32, self.dark as u32);
+            set(DWMWA_WINDOW_CORNER_PREFERENCE as u32, DWMWCP_ROUND as u32);
+        }
+        if self.style.material == Material::Acrylic {
+            self.detach_glass(win);
+            // Win11's system backdrop ignores the color argument. Apply the
+            // user tint in the transparent WebView on both Windows versions.
+            if !self.acrylic {
+                self.acrylic = window_vibrancy::apply_acrylic(win, Some((0, 0, 0, 1))).is_ok();
+            }
+            self.status = if self.acrylic { "acrylic" } else { "failed" };
+            return self.status;
+        }
+        if self.acrylic {
+            self.clear(win);
+        }
+        rf_glass::set_look(look(&self.style));
+        let attached = matches!(
+            rf_glass::state(hwnd),
+            rf_glass::GlassState::Starting | rf_glass::GlassState::Running
+        );
+        if !attached {
+            self.detach_glass(win);
+            if !rf_glass::attach(hwnd, self.dark) {
+                self.detach_glass(win);
+                self.status = "failed";
+                return self.status;
+            }
+        } else {
+            rf_glass::set_dark(hwnd, self.dark);
+        }
+        if reopening || !attached {
+            // Running can mean the last frame before hiding. Do not reveal
+            // that old desktop texture, even after an extended time away.
+            self.fresh_after = Some(if attached {
+                rf_glass::present_seq(hwnd)
+            } else {
+                0
+            });
+            self.checking_since = Instant::now();
+            rf_glass::shown(hwnd);
+        }
+        self.check(win)
+    }
+
+    fn check(&mut self, win: &Window) -> &'static str {
+        let hwnd = win.hwnd();
+        let status = match rf_glass::state(hwnd) {
+            rf_glass::GlassState::Running
+                if self.fresh_after != Some(rf_glass::present_seq(hwnd)) =>
+            {
+                self.fresh_after = None;
+                "running"
+            }
+            rf_glass::GlassState::Starting | rf_glass::GlassState::Running => "starting",
+            _ => {
+                self.detach_glass(win);
+                "failed"
+            }
         };
-        set(DWMWA_USE_IMMERSIVE_DARK_MODE as u32, dark as u32);
-        set(DWMWA_WINDOW_CORNER_PREFERENCE as u32, DWMWCP_ROUND as u32);
+        let delay = match status {
+            "starting" if self.checking_since.elapsed() < Duration::from_secs(1) => Some(8),
+            "starting" => Some(200),
+            "running" => Some(2000),
+            _ => None,
+        };
+        self.next_check = delay.map(|ms| Instant::now() + Duration::from_millis(ms));
+        self.status = status;
+        status
     }
-    rf_glass::set_look(look(s));
-    if matches!(glass_status(win), "starting" | "running") {
-        rf_glass::set_dark(win.hwnd(), dark);
-        return glass_status(win);
+
+    pub fn poll(&mut self, win: &Window) -> Option<&'static str> {
+        if Instant::now() < self.next_check? {
+            return None;
+        }
+        let old = self.status;
+        let status = self.check(win);
+        (old != status).then_some(status)
     }
-    stop_glass(win);
-    if rf_glass::attach(win.hwnd(), dark) {
-        rf_glass::shown(win.hwnd());
-        return glass_status(win);
-    }
-    stop_glass(win);
-    "failed"
 }
 
 const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";

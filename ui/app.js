@@ -34,24 +34,35 @@ function toast(text,delay=2300){
  clearTimeout(toastTimer);$('toast').textContent=text;$('toast').hidden=false;
  toastTimer=setTimeout(()=>$('toast').hidden=true,delay);
 }
-let glassTimer;
+const hyperDefaults={frost:58,refraction:58,saturation:44};
+const acrylicDefaults={acrylic_transparency:54,acrylic_hue:160,acrylic_saturation:14};
+const sliders=Object.keys({...hyperDefaults,...acrylicDefaults});
+const root=document.documentElement;
 function updateGlass(status){
- clearTimeout(glassTimer);
- document.documentElement.classList.toggle('live',status==='running');
- $('liveStatus').textContent=({running:'运行中',starting:'启动中…',off:'待启动',failed:'暂不可用'})[status];
- if(status==='failed')toast('实时折射暂不可用，下次打开窗口时会重试',3600);
- if(status==='running'||status==='starting'){
-  glassTimer=setTimeout(()=>post('glassStatus'),status==='starting'?150:2000);
- }
+ const acrylic=(draft||prefs).material==='acrylic';
+ root.classList.toggle('live',!acrylic&&status==='running');
+ root.classList.toggle('acrylic',acrylic&&status==='acrylic');
+ $('liveStatus').textContent=({running:'运行中',acrylic:'已启用',starting:'启动中…',off:'待启动',failed:'暂不可用'})[status];
+ if(status==='failed')toast((acrylic?'亚克力':'实时折射')+'暂不可用，下次打开窗口时会重试',3600);
+}
+function paint(p){
+ const dark=p.theme==='dark'||(p.theme==='system'&&media.matches);
+ root.classList.toggle('dark',dark);
+ for(const name of sliders)$(name+'Value').value=p[name]+(name==='acrylic_hue'?'°':'%');
+ const t=p.acrylic_transparency/100;
+ root.style.setProperty('--hue',String(p.acrylic_hue));
+ root.style.setProperty('--sat',p.acrylic_saturation+'%');
+ root.style.setProperty('--lightness',dark?'15%':'88%');
+ root.style.setProperty('--tint-alpha',String(1-t));
+ root.style.setProperty('--panel-alpha',String(.97-.34*t));
+ return dark;
 }
 function apply(p){
- const dark=p.theme==='dark'||(p.theme==='system'&&media.matches);
- document.documentElement.classList.toggle('dark',dark);
- for(const name of ['frost','refraction','saturation'])$(name+'Value').value=p[name]+'%';
- const {frost,refraction,saturation}=p;
- post('material',{style:{frost,refraction,saturation},dark});
+ const dark=paint(p);
+ const {material,frost,refraction,saturation}=p;
+ post('material',{style:{material,frost,refraction,saturation},dark});
 }
-media.onchange=()=>apply(draft||prefs);
+media.onchange=()=>{if((draft||prefs)?.theme==='system')apply(draft||prefs)};
 document.querySelector('header').onmousedown=e=>{
  if(!e.target.closest('button')&&e.button===0)post('drag');
 };
@@ -203,19 +214,30 @@ $('pause').onclick=()=>post('pause');
 $('hide').onclick=()=>post('hide');
 $('quit').onclick=()=>post('quit');
 function renderDraft(){
- for(const name of ['theme','mode']){
+ for(const name of ['theme','mode','material']){
   for(const b of $(name).children)b.classList.toggle('on',b.dataset.value===draft[name]);
  }
- for(const name of ['frost','refraction','saturation'])$(name).value=draft[name];
+ const acrylic=draft.material==='acrylic';
+ $('hyperSliders').hidden=$('hyperNote').hidden=acrylic;
+ $('acrylicSliders').hidden=$('acrylicNote').hidden=!acrylic;
+ $('materialName').textContent=acrylic?'Windows 系统模糊':'实时桌面折射';
+ for(const name of sliders)$(name).value=draft[name];
  const days=draft.mode==='days';
  $('unit').textContent=days?'天':'条';$('limit').max=days?3650:10000;
  $('retention').textContent=(days?'可设 1–3650 天':'可设 1–10000 条')+'，超出范围自动删除，包含收藏。';
  $('record').textContent=recording?'请按组合键…':draft.hotkey;
 }
-for(const name of ['frost','refraction','saturation']){
- $(name).oninput=()=>{draft[name]=Number($(name).value);apply(draft)};
+function previewSliders(){
+ if(draft.material==='acrylic')paint(draft);
+ else apply(draft);
 }
-$('resetGlass').onclick=()=>{draft.frost=58;draft.refraction=58;draft.saturation=44;renderDraft();apply(draft)};
+for(const name of sliders){
+ $(name).oninput=()=>{draft[name]=Number($(name).value);previewSliders()};
+}
+$('resetGlass').onclick=()=>{
+ Object.assign(draft,draft.material==='acrylic'?acrylicDefaults:hyperDefaults);
+ renderDraft();previewSliders();
+};
 $('import_text').onchange=()=>{
  $('fileLimit').hidden=!$('import_text').checked;
  $('text_mb').disabled=!$('import_text').checked;
@@ -234,7 +256,7 @@ function home(){
 $('back').onclick=$('cancel').onclick=home;
 $('settings').onclick=()=>$('panel').hidden?openSettings():home();
 $('keys').onclick=openSettings;
-for(const name of ['theme','mode']){
+for(const name of ['theme','mode','material']){
  for(const b of $(name).children)b.onclick=()=>{
   if(draft[name]===b.dataset.value)return;
   draft[name]=b.dataset.value;
@@ -289,12 +311,13 @@ window.receive=m=>{
  switch(m.type){
   case 'init':
    doubleClickMs=m.doubleClickMs||500;
-   prefs=m.prefs;startup=m.startup;registered=m.registered;keys();break;
-  case 'hidden':cancelCard();break;
+   prefs=m.prefs;startup=m.startup;registered=m.registered;keys();paint(prefs);
+   if(prefs.theme==='system')apply(prefs);break;
+  case 'hidden':cancelCard();updateGlass('off');break;
   case 'resetSearch':resetSearch();break;
   case 'show':
    cancelCard();
-   apply(draft||prefs);
+   paint(draft||prefs);updateGlass(m.status||'off');
    if(m.settings){if(!draft)openSettings();query()}
    else if(!draft&&!document.querySelector('dialog[open]')){query();$('search').focus();$('search').select()}
    if(m.warning)toast(m.warning,4800);break;

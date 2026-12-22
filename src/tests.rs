@@ -21,6 +21,10 @@ fn encrypted_reopen_and_restore() -> Result<()> {
     assert!(!path.exists());
     let s = Settings {
         theme: "dark".into(),
+        material: store::Material::Acrylic,
+        acrylic_transparency: 76,
+        acrylic_hue: 218,
+        acrylic_saturation: 50,
         frost: 25,
         refraction: 88,
         text_mb: 1.5,
@@ -391,5 +395,34 @@ fn hyperglass_renders_offscreen_without_screen_capture() -> Result<()> {
     ] {
         assert!(frame[0] != render(&alt)?[0]);
     }
+    Ok(())
+}
+
+#[test]
+fn acrylic_migration_and_bounds() -> Result<()> {
+    use store::Material;
+    let mut s =
+        Settings::from_saved(br#"{"theme":"light","frost":28,"refraction":82,"saturation":32}"#)?;
+    assert_eq!(s.material, Material::HyperGlass);
+    assert_eq!(s.theme, "light");
+    assert_eq!(
+        (s.acrylic_transparency, s.acrylic_hue, s.acrylic_saturation),
+        (54, 160, 14)
+    );
+    assert!(serde_json::from_str::<Settings>(r#"{"material":"solid"}"#).is_err());
+    s.material = Material::Acrylic;
+    for (t, h, c, ok) in [
+        (0, 0, 0, true),
+        (100, 360, 100, true),
+        (101, 20, 50, false),
+        (25, 361, 60, false),
+        (50, 200, 101, false),
+    ] {
+        s.acrylic_transparency = t;
+        s.acrylic_hue = h;
+        s.acrylic_saturation = c;
+        assert_eq!(s.validate().is_ok(), ok);
+    }
+    assert_eq!((s.frost, s.refraction, s.saturation), (28, 82, 32));
     Ok(())
 }

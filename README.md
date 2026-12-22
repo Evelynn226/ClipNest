@@ -4,11 +4,11 @@
 
 为 Windows 10 / 11 x64 设计的便携剪贴板管理器。按 <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>V</kbd> 找回曾经复制的文字、截图和文件内容，双击就能粘贴到刚才的窗口。历史保存在本机，重启后仍可搜索。
 
-[快速开始](#快速开始) · [玻璃效果](#hyperglass-实时桌面折射) · [使用指南](docs/guide.md) · [数据与隐私](#数据与隐私) · [从源码构建](#从源码构建)
+[快速开始](#快速开始) · [窗口材质](#窗口材质) · [使用指南](docs/guide.md) · [数据与隐私](#数据与隐私) · [从源码构建](#从源码构建)
 
 ## 快速开始
 
-1. 从 **Releases** 下载 Windows x64 便携包（如 `GlassClip-1.3.0-Windows-x64.zip`），或[自行构建](#从源码构建)。解压到可写目录，运行 `GlassClip.exe`。如果缺少运行时，请安装 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。
+1. 从 **Releases** 下载 Windows x64 便携包（如 `GlassClip-1.3.1-Windows-x64.zip`），或[自行构建](#从源码构建)。解压到可写目录，运行 `GlassClip.exe`。如果缺少运行时，请安装 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。
 2. 复制一段文字，再截一张图。GlassClip 从启动后的第一次复制开始记录，不会导入 Windows 已有的剪贴板历史。
 3. 在编辑器里放好光标，按 <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>V</kbd> 呼出面板，双击刚才复制的文字。GlassClip 会切回编辑器并发送一次 <kbd>Ctrl</kbd> + <kbd>V</kbd>。
 
@@ -20,9 +20,13 @@
 | 直接粘贴 | 双击条目。若目标窗口无法接收模拟按键，切回后手动粘贴 |
 | 暂停记录 | 点击左下角的「正在记录」。暂停仅在本次运行中有效 |
 
-## HyperGlass 实时桌面折射
+## 窗口材质
 
-把窗口拖过一张带线条的壁纸，留意窗口边缘。线条在边缘弯折，进入面板后逐渐变柔和。GlassClip 使用 [rf-glass](vendor/rf-glass/) 在本机处理窗口背后的桌面画面，隐藏到托盘后卸载玻璃效果。
+在 **设置 → 外观 → 窗口材质** 选择 HyperGlass 或亚克力。两种材质各自保留一组参数，切换时可以直接预览。「恢复默认」只重置当前材质，点击「保存设置」后生效。
+
+### HyperGlass 实时桌面折射
+
+把窗口拖过一张带线条的壁纸，留意窗口边缘。线条在边缘弯折，进入面板后逐渐变柔和。GlassClip 使用 [rf-glass](vendor/rf-glass/) 在本机处理窗口背后的桌面画面，隐藏时暂停绘制，保留渲染设备。1.3.1 再次唤出时会请求新画面，省去每次重建引擎的开销。
 
 ![同一段光纹在三组参数下的局部对比。左图关闭折射，中图增加折射，右图再提高磨砂度](docs/images/refraction.webp)
 
@@ -34,9 +38,13 @@
 | 折射度 | 58% | 加大窗口边缘的弯折幅度 |
 | 饱和度 | 44% | 增强透过玻璃的背景色彩 |
 
+### 亚克力
+
+亚克力使用 Windows 原生模糊，无需采集桌面。拖动**透明度**改变底色透光程度，用**色调**选择颜色，再用**饱和度**调整浓淡。初始值分别为 54%、160° 和 14%。将饱和度调到 0% 可得到中性灰。系统关闭透明效果时，背景可能呈现为实色。
+
 ![左侧为炭黑主题的历史列表，右侧为浅色主题的外观设置和三个玻璃滑块](docs/images/interface.webp)
 
-*默认使用炭黑主题，也可以切换为浅色或跟随 Windows。以上图片使用示例数据、项目界面和玻璃引擎离屏渲染。封面将玻璃层向两侧展开，方便观察折射细节。*
+*默认使用 HyperGlass 和炭黑主题，也可以切换为浅色或跟随 Windows。以上图片使用示例数据、项目界面和玻璃引擎离屏渲染。封面将玻璃层向两侧展开，方便观察折射细节。*
 
 ## 文件与历史
 
@@ -54,7 +62,7 @@
 
 玻璃渲染使用的桌面画面不会保存、上传或加入历史。部分系统在截图、录屏或共享屏幕时会隐藏 GlassClip。若渲染暂不可用，面板会显示可读的底色，下次打开时重试。
 
-查看[完整使用指南](docs/guide.md)，了解文件格式、快捷键冲突。
+查看[完整使用指南](docs/guide.md)，了解文件格式、快捷键冲突、从 ClipNest 升级和备份方法。
 
 ## 从源码构建
 
@@ -69,5 +77,7 @@
 Rust 负责[窗口与系统集成](src/native.rs)、[剪贴板监听](src/worker.rs)和[本地存储](src/store.rs)。[前端资源](ui/)通过 Wry 和 WebView2 显示，随程序一起编译进 EXE。
 
 ## 致谢
+
+Windows 亚克力效果通过 [window-vibrancy](https://github.com/tauri-apps/window-vibrancy) 接入。
 
 HyperGlass 使用 [RustyFiles 的 rf-glass 引擎](https://github.com/gelenmedya/rustyfiles/tree/ef1bb6a6e28c8a36db47745cf823df3bd2cbafc5/crates/rf-glass)。该组件采用 [MIT 许可证](vendor/rf-glass/LICENSE)。[玻璃着色器](vendor/rf-glass/src/glass.hlsl)的光学模型参考了 Ivan Tomac 的 `tomacco/amazing-glass`。
