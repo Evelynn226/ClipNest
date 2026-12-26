@@ -64,6 +64,15 @@
 
 查看[完整使用指南](docs/guide.md)，了解文件格式、快捷键冲突。
 
+## 🎉同类轻量级Rust重写软件（完善中）
+- 🌟 [GlassImage](https://github.com/Evelynn226/GlassImage) 全能图片查看器
+- 🌟 [GlassReader](https://github.com/Evelynn226/GlassReader) PDF、MD、EPUB三合一阅读器
+- 🌟 [GlassPlayer](https://github.com/Evelynn226/GlassPlayer) 现代视频播放器
+- [GlassClip](https://github.com/Evelynn226/GlassClip) 剪贴板 
+- [GlassZip](https://github.com/Evelynn226/GlassZip) 解压缩软件 
+- [GlassPulse](https://github.com/Evelynn226/GlassPulse) 性能监控浮窗
+- [GlassNote](https://github.com/Evelynn226/GlassNote) 文本代码编辑器
+
 ## 从源码构建
 
 在 Windows x64 上准备 Rust 1.98 或更新版本的 MSVC 工具链、Visual Studio C++ 生成工具和 Windows SDK。在仓库根目录运行 PowerShell 命令。
